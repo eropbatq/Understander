@@ -1,10 +1,7 @@
-using SQLite;
-
 namespace Understander.Models;
 
 public class HistoryRecord
 {
-    [PrimaryKey, AutoIncrement]
     public int Id { get; set; }
 
     public string Source { get; set; } = "";

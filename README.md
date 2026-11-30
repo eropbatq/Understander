@@ -233,7 +233,7 @@ Understander/
 - Visual Studio 2022 с workload **.NET Multi-platform App UI development**;
 - `CommunityToolkit.Maui`;
 - `CommunityToolkit.Mvvm`;
-- `sqlite-net-pcl` 1.9.172;
+- `Microsoft.EntityFrameworkCore.Sqlite` 9.0.10;
 - `Plugin.Maui.OCR` 1.1.1;
 - `Plugin.Maui.Audio` 3.0.0;
 - `Lara.Sdk` 1.11.2;
