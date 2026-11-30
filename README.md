@@ -4,15 +4,14 @@
 Проект объединяет перевод текста, распознавание речи, перевод диалога, OCR по фотографии,
 озвучивание результата и локальную историю переводов.
 
-> **Актуальность документации:** 24 ноября 2026 года
-> **Текущее состояние:** основная функциональность реализована; проект находится в стадии
-> интеграционного тестирования на Android-эмуляторе и физических устройствах.
+> **Актуальность документации:** 30 ноября 2026 года
+> **Текущее состояние:** Готов
 
 ![Platform](https://img.shields.io/badge/platform-Android-3DDC84?style=flat-square&logo=android&logoColor=white)
 ![Framework](https://img.shields.io/badge/.NET%20MAUI-9-512BD4?style=flat-square&logo=dotnet&logoColor=white)
 ![Language](https://img.shields.io/badge/language-C%23%2013-239120?style=flat-square&logo=csharp&logoColor=white)
 ![Database](https://img.shields.io/badge/database-SQLite-003B57?style=flat-square&logo=sqlite&logoColor=white)
-![Status](https://img.shields.io/badge/status-Active%20development-yellow?style=flat-square)
+![Status](https://img.shields.io/badge/status-%D0%B3%D0%BE%D1%82%D0%BE%D0%B2-green?style=flat-square))
 
 ---
 
@@ -276,11 +275,6 @@ LARA_ACCESS_KEY_ID
 LARA_ACCESS_KEY_SECRET
 ```
 
-Перед публикацией необходимо удалить секреты из исходников, заменить ключи и хранить их
-вне репозитория.
-
-Lara остаётся доступен в списке движков даже без credentials, но при выборе без настроенных
-переменных окружения приложение показывает понятную ошибку вместо падения при запуске.
 
 Текстовый перевод и Lara/MyMemory требуют интернет-соединения. SQLite, история и локальные
 Tesseract-модели работают без сети. Распознавание зависит от Google Speech Services и может
