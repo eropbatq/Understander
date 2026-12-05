@@ -1,4 +1,4 @@
-using System.Diagnostics;
+using Microsoft.Extensions.Logging;
 using Plugin.Maui.OCR;
 
 namespace Understander.Services;
@@ -11,11 +11,16 @@ namespace Understander.Services;
 public class OcrService
 {
     private readonly IOcrService _ocrService;
+    private readonly ILogger<OcrService> _logger;
 
     // Дополнительные попытки, если запрошенный язык не дал текста.
     private static readonly string[] FallbackLanguages = { "ru-RU", "en-US", "de-DE" };
 
-    public OcrService(IOcrService ocrService) => _ocrService = ocrService;
+    public OcrService(IOcrService ocrService, ILogger<OcrService> logger)
+    {
+        _ocrService = ocrService;
+        _logger = logger;
+    }
 
     /// <summary>
     /// Распознаёт текст на изображении.
@@ -32,7 +37,7 @@ public class OcrService
             var bytes = ms.ToArray();
 
             var bcp47 = ToBcp47(languageCode);
-            Debug.WriteLine($"[OCR] Image {bytes.Length} bytes, requested '{bcp47}'");
+            _logger.LogInformation("OCR image size: {Size} bytes, requested language: {Language}", bytes.Length, bcp47);
 
 #if ANDROID
             // Кириллицу ML Kit не умеет (только Latin/Chinese/Japanese/Korean/Devanagari),
@@ -43,14 +48,14 @@ public class OcrService
                 if (!string.IsNullOrWhiteSpace(tessText))
                     return tessText;
 
-                Debug.WriteLine("[OCR] Tesseract не распознал текст, пробуем ML Kit");
+                _logger.LogInformation("Tesseract returned no text; trying ML Kit");
             }
 #endif
             return await ReadTextWithPluginAsync(bytes, bcp47);
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"[OCR] Error: {ex.Message}");
+            _logger.LogError(ex, "OCR failed");
             return $"Ошибка OCR: {ex.Message}";
         }
     }
@@ -83,7 +88,7 @@ public class OcrService
     {
         var supported = _ocrService.SupportedLanguages?.ToList();
         if (supported is { Count: > 0 })
-            Debug.WriteLine($"[OCR] Supported: {string.Join(", ", supported)}");
+            _logger.LogDebug("OCR supported languages: {Languages}", string.Join(", ", supported));
 
         var candidates = new List<string> { bcp47 };
         foreach (var fallback in FallbackLanguages)
@@ -105,7 +110,7 @@ public class OcrService
                 var result = await _ocrService.RecognizeTextAsync(bytes, options);
                 var text = result?.AllText?.Trim() ?? "";
 
-                Debug.WriteLine($"[OCR] lang={lang} success={result?.Success} length={text.Length}");
+                _logger.LogDebug("OCR language {Language}: success={Success}, length={Length}", lang, result?.Success, text.Length);
 
                 var score = ScoreText(text, lang);
                 if (score > bestScore || (Math.Abs(score - bestScore) < 0.001 && text.Length > best.Length))
@@ -119,7 +124,7 @@ public class OcrService
             }
             catch (Exception ex)
             {
-                Debug.WriteLine($"[OCR] lang={lang} failed: {ex.Message}");
+                _logger.LogWarning(ex, "OCR failed for language {Language}", lang);
             }
         }
 

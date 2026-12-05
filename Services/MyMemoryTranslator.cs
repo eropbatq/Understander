@@ -1,6 +1,6 @@
-using System.Diagnostics;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Microsoft.Extensions.Logging;
 
 namespace Understander.Services;
 
@@ -9,15 +9,17 @@ public class MyMemoryTranslator : ITranslator
     public string Name => "MyMemory";
 
     private readonly HttpClient _http;
+    private readonly ILogger<MyMemoryTranslator> _logger;
 
-    public MyMemoryTranslator(HttpClient http)
+    public MyMemoryTranslator(HttpClient http, ILogger<MyMemoryTranslator> logger)
     {
         _http = http;
+        _logger = logger;
     }
 
     public async Task<string> TranslateAsync(string text, string fromLang, string toLang)
     {
-        Debug.WriteLine($"[MyMemory] '{text[..Math.Min(30, text.Length)]}' -> {toLang}");
+        _logger.LogInformation("Translating with MyMemory: '{Text}' -> {Language}", text[..Math.Min(30, text.Length)], toLang);
         
         var langPair = $"{fromLang}|{toLang}";
         var url = $"https://api.mymemory.translated.net/get?q={Uri.EscapeDataString(text)}&langpair={Uri.EscapeDataString(langPair)}";
@@ -27,12 +29,12 @@ public class MyMemoryTranslator : ITranslator
         if (!response.IsSuccessStatusCode)
         {
             var errorContent = await response.Content.ReadAsStringAsync();
-            Debug.WriteLine($"[MyMemory] HTTP Error: {errorContent}");
+            _logger.LogWarning("MyMemory HTTP error: {Response}", errorContent);
             throw new Exception($"MyMemory ({response.StatusCode}): {errorContent}");
         }
 
         var rawJson = await response.Content.ReadAsStringAsync();
-        Debug.WriteLine($"[MyMemory] Raw JSON: {rawJson[..Math.Min(200, rawJson.Length)]}");
+        _logger.LogDebug("MyMemory raw response: {Response}", rawJson[..Math.Min(200, rawJson.Length)]);
         
         // MyMemory returns: {"responseStatus":200,"responseData":{"translatedText":"..."},...}
         using var doc = JsonDocument.Parse(rawJson);
@@ -55,7 +57,7 @@ public class MyMemoryTranslator : ITranslator
                     var info = status.TryGetProperty("info", out var i) && i.ValueKind == JsonValueKind.String 
                         ? i.GetString() ?? "" 
                         : "";
-                    Debug.WriteLine($"[MyMemory] API Error: {match} {info}");
+                    _logger.LogWarning("MyMemory API error: {Match} {Info}", match, info);
                     throw new Exception($"MyMemory error: {match} {info}");
                 }
             }
@@ -64,13 +66,13 @@ public class MyMemoryTranslator : ITranslator
         // responseData might be an object or null
         if (!root.TryGetProperty("responseData", out var responseData) || responseData.ValueKind == JsonValueKind.Null)
         {
-            Debug.WriteLine($"[MyMemory] Empty responseData");
+            _logger.LogWarning("MyMemory returned empty responseData");
             throw new Exception($"MyMemory вернул пустой responseData: {rawJson[..Math.Min(200, rawJson.Length)]}");
         }
 
         if (responseData.ValueKind != JsonValueKind.Object)
         {
-            Debug.WriteLine($"[MyMemory] responseData not object: {responseData.GetRawText()}");
+            _logger.LogWarning("MyMemory responseData is not an object: {Response}", responseData.GetRawText());
             throw new Exception($"MyMemory responseData не объект: {responseData.GetRawText()}");
         }
 
@@ -80,7 +82,7 @@ public class MyMemoryTranslator : ITranslator
             translated = tt.GetString() ?? "";
         }
         
-        Debug.WriteLine($"[MyMemory] Result: '{translated}'");
+        _logger.LogInformation("MyMemory translation completed with {Length} characters", translated.Length);
 
         if (string.IsNullOrWhiteSpace(translated))
             throw new Exception("MyMemory вернул пустой перевод");

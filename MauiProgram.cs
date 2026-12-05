@@ -1,4 +1,5 @@
 ﻿using CommunityToolkit.Maui;
+using Microsoft.Extensions.Logging;
 using Plugin.Maui.OCR;
 using Understander.Services;
 using Understander.ViewModels;
@@ -17,8 +18,8 @@ public static class MauiProgram
 
         // Database path
         string dbPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "understander_history.db");
-        var historyDb = new HistoryDatabase(dbPath);
-        builder.Services.AddSingleton(historyDb);
+        builder.Services.AddSingleton<HistoryDatabase>(serviceProvider =>
+            new HistoryDatabase(dbPath, serviceProvider.GetRequiredService<ILogger<HistoryDatabase>>()));
         
         builder.Services.AddSingleton<HttpClient>();
         builder.Services.AddSingleton<ITranslator, GoogleTranslator>();

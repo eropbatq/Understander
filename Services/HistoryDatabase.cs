@@ -1,5 +1,5 @@
-using System.Diagnostics;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using Understander.Models;
 
 namespace Understander.Services;
@@ -8,12 +8,14 @@ public class HistoryDatabase
 {
     readonly string _dbPath;
     readonly SemaphoreSlim _initializationLock = new(1, 1);
+    readonly ILogger<HistoryDatabase> _logger;
     Task? _initializationTask;
 
-    public HistoryDatabase(string dbPath)
+    public HistoryDatabase(string dbPath, ILogger<HistoryDatabase> logger)
     {
         _dbPath = dbPath;
-        Debug.WriteLine($"[HistoryDB] Path: {_dbPath}");
+        _logger = logger;
+        _logger.LogInformation("History database path: {Path}", _dbPath);
     }
 
     private HistoryDbContext CreateContext()
@@ -42,7 +44,7 @@ public class HistoryDatabase
     {
         await using var db = CreateContext();
         await db.Database.EnsureCreatedAsync();
-        Debug.WriteLine("[HistoryDB] EF Core database initialized");
+        _logger.LogInformation("History database initialized");
     }
 
     async Task EnsureInitializedAsync()
@@ -53,7 +55,7 @@ public class HistoryDatabase
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"[HistoryDB] Initialization error: {ex}");
+            _logger.LogError(ex, "History database initialization failed");
             throw;
         }
     }
@@ -68,12 +70,12 @@ public class HistoryDatabase
                 .AsNoTracking()
                 .OrderByDescending(record => record.Date)
                 .ToListAsync();
-            Debug.WriteLine($"[HistoryDB] Loaded {records.Count} records");
+            _logger.LogInformation("Loaded {Count} history records", records.Count);
             return records;
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"[HistoryDB] GetRecords error: {ex.Message}");
+            _logger.LogError(ex, "Failed to load history records");
             return new List<HistoryRecord>();
         }
     }
@@ -87,12 +89,12 @@ public class HistoryDatabase
             record.Date = DateTime.UtcNow.ToString("o");
             db.HistoryRecords.Add(record);
             var result = await db.SaveChangesAsync();
-            Debug.WriteLine($"[HistoryDB] Inserted record: {record.Source[..Math.Min(30, record.Source.Length)]}... -> {record.Result[..Math.Min(30, record.Result.Length)]}");
+            _logger.LogInformation("Inserted history record");
             return result;
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"[HistoryDB] Insert error: {ex.Message}");
+            _logger.LogError(ex, "Failed to insert history record");
             return 0;
         }
     }

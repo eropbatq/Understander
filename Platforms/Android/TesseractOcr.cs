@@ -1,5 +1,5 @@
-using System.Diagnostics;
 using Android.Graphics;
+using Android.Util;
 using Com.Googlecode.Tesseract.Android;
 using Microsoft.Maui.Storage;
 
@@ -70,7 +70,7 @@ internal static class TesseractOcr
         catch (Exception ex)
         {
             // Не роняем OCR: вызывающая сторона просто попробует ML Kit.
-            Debug.WriteLine($"[Tesseract] Ошибка: {ex}");
+            Log.Error("Understander.Tesseract", $"Ошибка: {ex}");
             return "";
         }
     }
@@ -83,7 +83,7 @@ internal static class TesseractOcr
 
         if (!BundledModels.Contains(model, StringComparer.OrdinalIgnoreCase))
         {
-            Debug.WriteLine($"[Tesseract] Модель '{model}' не входит в APK, используем 'rus'");
+            Log.Warn("Understander.Tesseract", $"Модель '{model}' не входит в APK, используем 'rus'");
             model = "rus";
         }
 
@@ -114,7 +114,7 @@ internal static class TesseractOcr
             await using var destination = File.Create(target);
             await source.CopyToAsync(destination).ConfigureAwait(false);
 
-            Debug.WriteLine($"[Tesseract] Скопирована модель {model}.traineddata ({new FileInfo(target).Length} байт)");
+            Log.Info("Understander.Tesseract", $"Скопирована модель {model}.traineddata ({new FileInfo(target).Length} байт)");
         }
 
         return root;
@@ -130,14 +130,14 @@ internal static class TesseractOcr
             bitmap = DecodeAndPrepare(imageBytes);
             if (bitmap is null)
             {
-                Debug.WriteLine("[Tesseract] Не удалось декодировать изображение");
+                Log.Warn("Understander.Tesseract", "Не удалось декодировать изображение");
                 return "";
             }
 
             api = new TessBaseAPI();
             if (!api.Init(dataPath, languages))
             {
-                Debug.WriteLine($"[Tesseract] init() failed (path={dataPath}, lang={languages})");
+                Log.Error("Understander.Tesseract", $"init() failed (path={dataPath}, lang={languages})");
                 return "";
             }
 
@@ -146,13 +146,13 @@ internal static class TesseractOcr
             api.SetImage(bitmap);
 
             var text = api.UTF8Text ?? "";
-            Debug.WriteLine($"[Tesseract] lang={languages} length={text.Length} confidence={api.MeanConfidence()}");
+            Log.Info("Understander.Tesseract", $"lang={languages} length={text.Length} confidence={api.MeanConfidence()}");
 
             return text.Trim();
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"[Tesseract] Ошибка распознавания: {ex}");
+            Log.Error("Understander.Tesseract", $"Ошибка распознавания: {ex}");
             return "";
         }
         finally

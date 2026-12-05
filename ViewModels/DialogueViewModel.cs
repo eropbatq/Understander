@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using System.Windows.Input;
+using Microsoft.Extensions.Logging;
 using Understander.Services;
 
 namespace Understander.ViewModels;
@@ -17,6 +18,7 @@ public class DialogueViewModel : INotifyPropertyChanged
 
     readonly IReadOnlyList<ITranslator> _translators;
     readonly ISpeechRecognizer _speechRecognizer;
+    readonly ILogger<DialogueViewModel> _logger;
 
     Task? _recordingOperation;
 
@@ -80,10 +82,11 @@ public class DialogueViewModel : INotifyPropertyChanged
     public ICommand ToggleRecordingCommand { get; }
     public ICommand ClearCommand { get; }
 
-    public DialogueViewModel(IEnumerable<ITranslator> translators, ISpeechRecognizer speechRecognizer)
+    public DialogueViewModel(IEnumerable<ITranslator> translators, ISpeechRecognizer speechRecognizer, ILogger<DialogueViewModel> logger)
     {
         _translators = translators.ToList();
         _speechRecognizer = speechRecognizer;
+        _logger = logger;
 
         Person1Lang = Langs[0];
         Person2Lang = Langs[1];
@@ -202,7 +205,7 @@ public class DialogueViewModel : INotifyPropertyChanged
         StatusText = IdleStatus;
     }
 
-    static async Task<bool> EnsureMicrophonePermissionAsync()
+    async Task<bool> EnsureMicrophonePermissionAsync()
     {
         try
         {
@@ -215,7 +218,7 @@ public class DialogueViewModel : INotifyPropertyChanged
         }
         catch (Exception ex)
         {
-            System.Diagnostics.Debug.WriteLine($"[Dialogue] Microphone permission failed: {ex}");
+            _logger.LogWarning(ex, "Microphone permission check failed");
             return false;
         }
     }

@@ -2,6 +2,7 @@
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using System.Windows.Input;
+using Microsoft.Extensions.Logging;
 using Microsoft.Maui.Controls;
 using Understander.Models;
 using Understander.Services;
@@ -16,6 +17,7 @@ public partial class MainViewModel : INotifyPropertyChanged
 {
     readonly OcrService _ocr;
     readonly HistoryDatabase _database;
+    readonly ILogger<MainViewModel> _logger;
 
     public List<ITranslator> Providers { get; }
     public List<Lang> FromLangs { get; } = new()
@@ -83,11 +85,12 @@ public partial class MainViewModel : INotifyPropertyChanged
     public ICommand UseHistoryCommand { get; }
     public ICommand DeleteHistoryCommand { get; }
 
-    public MainViewModel(IEnumerable<ITranslator> providers, OcrService ocr, HistoryDatabase database)
+    public MainViewModel(IEnumerable<ITranslator> providers, OcrService ocr, HistoryDatabase database, ILogger<MainViewModel> logger)
     {
         Providers = providers.ToList();
         _ocr = ocr;
         _database = database;
+        _logger = logger;
         Provider = Providers[0];
         From = FromLangs[0]; // Russian
         To = ToLangs[1]; // English
@@ -127,7 +130,7 @@ public partial class MainViewModel : INotifyPropertyChanged
         }
         catch
         {
-            System.Diagnostics.Debug.WriteLine("[MainVM] Failed to load history.");
+            _logger.LogWarning("Failed to load history");
         }
     }
 
@@ -165,7 +168,7 @@ public partial class MainViewModel : INotifyPropertyChanged
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[MainVM] Failed to save history: {ex}");
+                _logger.LogError(ex, "Failed to save history");
             }
         }
         catch (Exception ex)

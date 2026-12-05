@@ -1,6 +1,6 @@
-using System.Diagnostics;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Microsoft.Extensions.Logging;
 
 namespace Understander.Services;
 
@@ -9,16 +9,18 @@ public class GoogleTranslator : ITranslator
     public string Name => "Google";
 
     private readonly HttpClient _http;
+    private readonly ILogger<GoogleTranslator> _logger;
 
-    public GoogleTranslator(HttpClient http)
+    public GoogleTranslator(HttpClient http, ILogger<GoogleTranslator> logger)
     {
         _http = http;
+        _logger = logger;
         _http.Timeout = TimeSpan.FromSeconds(20);
     }
 
     public async Task<string> TranslateAsync(string text, string fromLang, string toLang)
     {
-        Debug.WriteLine($"[GoogleTranslate] '{text[..Math.Min(30, text.Length)]}' -> {toLang}");
+        _logger.LogInformation("Translating with Google: '{Text}' -> {Language}", text[..Math.Min(30, text.Length)], toLang);
         
         var sl = fromLang == "auto" ? "auto" : fromLang;
         var url = $"https://translate.googleapis.com/translate_a/single?client=gtx&sl={sl}&tl={toLang}&dt=t&q={Uri.EscapeDataString(text)}";
@@ -45,14 +47,14 @@ public class GoogleTranslator : ITranslator
                     errorContent.Contains("blocked") || errorContent.Contains("robots") ||
                     errorContent.Contains("enterprise.js") || errorContent.Contains("<title>"))
                 {
-                    Debug.WriteLine($"[GoogleTranslate] Blocked: {errorContent[..Math.Min(100, errorContent.Length)]}");
+                    _logger.LogWarning("Google Translate request was blocked: {Response}", errorContent[..Math.Min(100, errorContent.Length)]);
                     throw new Exception($"Google Translate заблокировал запрос (попробуйте позже или используйте MyMemory)");
                 }
 
                 if (response.StatusCode == System.Net.HttpStatusCode.TooManyRequests)
                     continue; // retry
 
-                Debug.WriteLine($"[GoogleTranslate] Error: {errorContent[..Math.Min(200, errorContent.Length)]}");
+                _logger.LogWarning("Google Translate returned an error: {Response}", errorContent[..Math.Min(200, errorContent.Length)]);
                 throw new Exception($"Google Translate ({response.StatusCode}): {errorContent[..Math.Min(200, errorContent.Length)]}");
             }
 
@@ -61,11 +63,11 @@ public class GoogleTranslator : ITranslator
             // Check if response is actually JSON
             if (rawJson.Contains("<!DOCTYPE") || rawJson.Contains("<html") || rawJson.Contains("<title"))
             {
-                Debug.WriteLine($"[GoogleTranslate] CAPTCHA page returned");
+                _logger.LogWarning("Google Translate returned a CAPTCHA page");
                 throw new Exception("Google Translate вернул страницу CAPTCHA. Попробуйте позже или используйте MyMemory");
             }
 
-            Debug.WriteLine($"[GoogleTranslate] Raw JSON: {rawJson[..Math.Min(200, rawJson.Length)]}");
+            _logger.LogDebug("Google Translate raw response: {Response}", rawJson[..Math.Min(200, rawJson.Length)]);
 
             // Parse as raw JSON array
             using var doc = JsonDocument.Parse(rawJson);
@@ -110,7 +112,7 @@ public class GoogleTranslator : ITranslator
 
             var result = string.Concat(translatedParts);
 
-            Debug.WriteLine($"[GoogleTranslate] Result: '{result}'");
+            _logger.LogInformation("Google Translate completed with {Length} characters", result.Length);
 
             if (string.IsNullOrWhiteSpace(result))
             {
